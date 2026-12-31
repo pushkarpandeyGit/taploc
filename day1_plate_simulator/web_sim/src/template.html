@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TapLoc — Interactive 3D Knock Localizer & SOS Sentinel</title>
+  <style>
+    :root {
+      --bg: #222830;
+      --panel: #1b2028;
+      --card: #242b35;
+      --border: #364152;
+      --text: #eef2f7;
+      --muted: #a6b3c6;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Focus visibility */
+    :focus-visible { outline: 2px solid #fef08a; outline-offset: 2px; }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; }
+    .badge { font-size: 0.74rem; padding: 2px 8px; border-radius: 99px; background: #2d3748; color: var(--muted); }
+    .badge.ok { background: #14532d; color: #86efac; }
+    .badge.warn { background: #78350f; color: #fde68a; }
+
+    .mode-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-tab {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.86rem; font-weight: 600;
+    }
+    .mode-tab.active { background: #0284c7; color: #ffffff; border-color: #38bdf8; }
+
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    button, select {
+      background: #2c3543; color: var(--text); border: 1px solid #445166;
+      padding: 6px 11px; border-radius: 7px; font-size: 0.84rem; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.12); }
+    button.primary { background: #0284c7; border-color: #38bdf8; font-weight: 600; }
+    button.danger { background: #991b1b; border-color: #ef4444; font-weight: 600; }
+
+    /* Hero Workspace (~75% 3D Desk | Side Panel) */
+    .workspace {
+      display: grid; grid-template-columns: 3fr 1fr; flex: 1; min-height: 500px;
+    }
+    @media (max-width: 800px) {
+      .workspace { grid-template-columns: 1fr; }
+      .stage-wrap { min-height: 360px; }
+    }
+
+    .stage-wrap { position: relative; background: #2B323B; overflow: hidden; }
+    #viewport3d { width: 100%; height: 100%; min-height: 480px; cursor: crosshair; }
+    .desk-hint {
+      position: absolute; bottom: 14px; left: 16px; pointer-events: none;
+      background: rgba(15, 23, 42, 0.72); color: #e2e8f0; padding: 6px 12px;
+      border-radius: 99px; font-size: 0.82rem; border: 1px solid rgba(148,163,184,0.28);
+      transition: opacity 0.4s;
+    }
+    .legend-chip {
+      position: absolute; top: 12px; left: 14px; pointer-events: none;
+      display: flex; gap: 10px; font-size: 0.76rem; color: #dbeafe;
+      background: rgba(15, 23, 42, 0.62); padding: 4px 10px; border-radius: 6px;
+    }
+
+    /* Quiet Side Panel */
+    .sidepanel {
+      background: var(--panel); border-left: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .card h2 { margin: 0 0 8px 0; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+    .stat-row { display: flex; justify-content: space-between; font-size: 0.88rem; margin: 4px 0; }
+    .stat-row b { font-family: ui-monospace, Consolas, monospace; }
+
+    .oled-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #070b12; padding: 8px; border-radius: 8px; border: 1px solid #2c3a52; }
+    #panelOled { width: 240px; height: 120px; image-rendering: pixelated; }
+
+    .mode-pane { display: none; flex-direction: column; gap: 8px; }
+    .mode-pane.active { display: flex; }
+
+    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      font-size: 0.74rem; padding: 4px 7px; border-radius: 6px;
+      background: #171d26; border: 1px solid #354154; color: var(--muted);
+    }
+    .pill.active { background: #1e3a5f; border-color: #38bdf8; color: #e0f2fe; }
+    .pill.done { background: #14532d; border-color: #22c55e; color: #dcfce7; }
+    .pill.alert { background: #991b1b; border-color: #f87171; color: #ffffff; font-weight: 700; }
+
+    .note { font-size: 0.80rem; color: var(--muted); line-height: 1.4; margin: 0; }
+
+    /* Collapsed Engineer Lab Drawer */
+    details.lab { background: var(--panel); border-top: 1px solid var(--border); padding: 8px 16px; }
+    details.lab summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--accent); padding: 4px 0; }
+    .lab-grid {
+      display: grid; grid-template-columns: 1fr 2fr; gap: 14px; padding: 10px 0;
+    }
+    @media (max-width: 800px) { .lab-grid { grid-template-columns: 1fr; } }
+    .lab-controls { display: flex; flex-direction: column; gap: 8px; font-size: 0.83rem; }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chk-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--muted); }
+    #scopeCanvas { width: 100%; height: 240px; border-radius: 8px; border: 1px solid var(--border); background: #070c16; }
+
+    /* Tooltip on hover/focus */
+    [data-tip] { position: relative; }
+    [data-tip]:hover::after, [data-tip]:focus-visible::after {
+      content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+      width: max-content; max-width: 240px; white-space: normal; z-index: 40;
+      background: #0f172a; color: #f8fafc; border: 1px solid #38bdf8; border-radius: 6px;
+      padding: 5px 8px; font-size: 0.74rem; line-height: 1.3; font-weight: 400; pointer-events: none;
+    }
+
+    #selftestBox {
+      display: none; margin: 10px 16px; padding: 10px 12px; border-radius: 8px;
+      background: #0f172a; border: 1px solid #38bdf8; font-size: 0.80rem; line-height: 1.5;
+    }
+
+    footer {
+      padding: 7px 16px; font-size: 0.76rem; color: var(--muted); background: #161a20;
+      border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>TapLoc</span>
+      <span id="rendererBadge" class="badge">3D Bench</span>
+    </div>
+
+    <nav class="mode-bar" aria-label="Simulation Modes">
+      <button class="mode-tab active" data-mode="locate" data-tip="Tap the plate to see TDOA hyperbolas pinpoint your knock.">Tap &amp; Locate</button>
+      <button class="mode-tab" data-mode="sos" data-tip="Test how the 3-3-3 SOS detector ignores falling debris.">SOS Sentinel</button>
+      <button class="mode-tab" data-mode="drift" data-tip="Extension: model 4 separate wireless corner nodes drifting out of sync.">Drift &amp; Calibration</button>
+    </nav>
+
+    <div class="top-actions">
+      <button id="btnResetView" data-tip="Return the 3D camera to the default bench angle.">Reset view</button>
+      <button id="btnMute" aria-pressed="false" data-tip="Mute or unmute synthesized plate tap audio.">🔊 Sound</button>
+    </div>
+  </header>
+
+  <div id="selftestBox"></div>
+
+  <main class="workspace">
+    <section class="stage-wrap">
+      <div id="viewport3d" tabindex="0" aria-label="Interactive 3D plate surface. Use arrow keys to move aim reticle and Enter to tap, or click directly."></div>
+      <div class="legend-chip">
+        <span>◯ White ring: True spot</span>
+        <span style="color:#4ade80;">● Green pin: Estimated</span>
+        <span style="color:#fef08a;">Visually exaggerated flex</span>
+      </div>
+      <div id="deskHint" class="desk-hint">Tap anywhere on the wood • Drag to orbit • Arrows + Enter to aim</div>
+    </section>
+
+    <aside class="sidepanel">
+      <div class="card">
+        <h2>Result</h2>
+        <div class="stat-row"><span>True (x, y)</span><b id="valTrue">--</b></div>
+        <div class="stat-row"><span>Est. (x, y)</span><b id="valEst">--</b></div>
+        <div class="stat-row"><span>Error</span><b id="valError">--</b></div>
+        <div style="margin-top:6px;"><span id="valConf" class="badge">--</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Live Sink OLED (128×64)</h2>
+        <div class="oled-wrap">
+          <canvas id="panelOled" width="256" height="128"></canvas>
+        </div>
+      </div>
+
+      <!-- Mode 1 Actions -->
+      <div id="pane-locate" class="card mode-pane active">
+        <h2>Tap &amp; Locate Actions</h2>
+        <button id="btnReplaySlow" class="primary" data-tip="Replay the latest tap at half wave animation speed to watch each piezo flash in order.">Replay slowly</button>
+        <p id="slowLabel" class="note">Visually exaggerated wave • 180× slow-motion preview. Hyperbolas show points matching each sensor pair's time gap.</p>
+      </div>
+
+      <!-- Mode 2 Actions -->
+      <div id="pane-sos" class="card mode-pane">
+        <h2>SOS Sentinel (3-3-3)</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btnDebris" data-tip="Simulate a loud falling object with quick bounces (<150 ms).">Drop heavy debris</button>
+          <button id="btnKnockSos" class="danger" data-tip="Simulate a realistic jittered human 3-3-3 emergency knock.">Knock 3-3-3</button>
+        </div>
+        <div class="pill-row" aria-label="SOS state progress">
+          <span class="pill" id="pillG1">G1 ○○○</span>
+          <span class="pill" id="pillP1">Pause</span>
+          <span class="pill" id="pillG2">G2 ○○○</span>
+          <span class="pill" id="pillP2">Pause</span>
+          <span class="pill" id="pillG3">G3 ○○○</span>
+          <span class="pill" id="pillAlert">ALERT</span>
+        </div>
+        <p id="sosStatusText" class="note">Waiting for rhythmic 3-3-3 knock pattern.</p>
+      </div>
+
+      <!-- Mode 3 Actions -->
+      <div id="pane-drift" class="card mode-pane">
+        <h2>Extension: Each Corner as Its Own Node</h2>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem;" data-tip="Add per-node clock offsets (+250, -180, +320 us) for separate wireless corner nodes.">
+          <input type="checkbox" id="chkDriftOn" /> Enable node offsets &amp; drift
+        </label>
+        <label style="font-size:0.82rem; color:var(--muted);" data-tip="Simulate up to 20 ppm quartz drift over time after synchronization.">
+          Time since sync: <b id="lblSyncMin">0 min</b>
+          <input type="range" id="rngSyncMin" min="0" max="60" value="0" style="width:100%;" />
+        </label>
+        <button id="btnCalibrateNodes" class="primary" data-tip="Run 4 corner reference taps and solve offsets + effective speed jointly by least squares.">Run reference calibration</button>
+        <div id="driftTable" class="note" style="font-family:monospace;"></div>
+        <p class="note">Offsets drift, so resync periodically.</p>
+      </div>
+    </aside>
+  </main>
+
+  <details class="lab">
+    <summary>Engineer Lab (Oscilloscope, Physics Knobs, Effective Speed &amp; CSV)</summary>
+    <div class="lab-grid">
+      <div class="lab-controls">
+        <label data-tip="Switch plate physics speed, damping, and surface material.">
+          Plate Material:
+          <select id="selMaterial">
+            <option value="wood">Wood — Satin Oak (400 m/s)</option>
+            <option value="acrylic">Frosted Acrylic (900 m/s)</option>
+            <option value="steel">Brushed Steel (1,200 m/s)</option>
+          </select>
+        </label>
+        <div class="chk-row">
+          <label data-tip="Higher frequencies travel faster (v ~ sqrt(f))."><input type="checkbox" id="chkDisp" checked /> Dispersion</label>
+          <label data-tip="First-order reflections off opposite table walls (-0.35)."><input type="checkbox" id="chkEcho" checked /> 4-wall echoes</label>
+          <label data-tip="Sequential SAR ADC MUX delay: +10 us per channel."><input type="checkbox" id="chkLag" checked /> 10 µs scan lag</label>
+          <label data-tip="Add 50 Hz room hum plus seeded Gaussian white noise."><input type="checkbox" id="chkNoise" checked /> 50 Hz + noise</label>
+          <label data-tip="Show faint 10 cm reference ruler grid on top surface."><input type="checkbox" id="chkGrid" /> 10 cm grid</label>
+        </div>
+        <div class="stat-row"><span>Calibrated v_eff:</span><b id="valVEff">--</b></div>
+        <div class="stat-row"><span>Solver Residual:</span><b id="valResidual">--</b></div>
+        <div>
+          <button id="btnExportCsv" data-tip="Download the current 3,400-sample 4-channel 12-bit ADC capture as CSV.">Export 12-bit CSV</button>
+        </div>
+      </div>
+      <div>
+        <canvas id="scopeCanvas"></canvas>
+      </div>
+    </div>
+  </details>
+
+  <footer>
+    <span>Simulation with a simplified wave model, not hardware data.</span>
+    <span>Piezo ADC1 (GPIO 32–35) • 2× MCP6002 + 1.65 V Bias • HPF 100 Hz → LPF 800 Hz → 50 Hz Notch → STA/LTA → Maeda AIC</span>
+  </footer>
+
+  <!-- APP_BUNDLE_PLACEHOLDER -->
+</body>
+</html>

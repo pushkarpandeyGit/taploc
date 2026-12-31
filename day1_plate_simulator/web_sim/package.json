@@ -1,0 +1,16 @@
+{
+  "name": "taploc-3d-sim",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test_core.mjs"
+  },
+  "dependencies": {
+    "three": "0.172.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}
