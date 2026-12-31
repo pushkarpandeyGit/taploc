@@ -5,16 +5,19 @@ Wireless acoustic knock localizer and 3-3-3 SOS sentinel for planar surfaces (`1
 ## Repository Layout
 
 - `day1_plate_simulator/` — 2D flexural plate wave simulator (`plate_sim.py`), 12-bit `ADC1` sample capture (`knock_sample_20_15.csv`), and standalone interactive 3D WebGL/Three.js hardware bench simulator (`web_sim/dist/taploc_3d_sim.html`).
-- `day2_sos_generator/` — *(Next)* Multi-event `3-3-3` human SOS knock burst and random debris generator for FSM validation.
+- `day2_sos_generator/` — 6.5 s multi-event 12-bit `ADC1` scenario (`sos_generator.py`) mixing heavy debris bounces, a jittered human `3-3-3` SOS sequence, and isolated trailing knocks.
 
 ## Quick Start
 
-### 1. Python Plate Simulator
+### 1. Python Simulators (Day 1 & Day 2)
 Requires Python 3.10+ with `numpy` and `matplotlib`:
 
 ```bash
 cd day1_plate_simulator
 python plate_sim.py
+
+cd ../day2_sos_generator
+python sos_generator.py
 ```
 
 ### 2. Interactive 3D Web Bench
